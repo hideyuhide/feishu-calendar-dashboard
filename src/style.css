@@ -1,0 +1,69 @@
+:root {
+  color-scheme: light dark;
+  color: #18263b;
+  background: #f3f6fa;
+  font-family: system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --surface: #fff;
+  --border: #dbe3ee;
+  --muted: #52627b;
+  --accent: #204fbb;
+  --tint: #e9f0ff;
+  --red: #a42633;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .5; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dashboard { max-width: 1180px; margin: auto; padding: clamp(16px, 3vw, 40px); }
+.header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+h1 { font-size: clamp(24px, 4vw, 36px); margin: 0 0 5px; letter-spacing: -.045em; }
+.header p { color: var(--muted); margin: 0; font-size: 13px; }
+.header-actions { display: flex; gap: 8px; }
+.settings { padding: 14px; margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
+.settings h2 { width: 100%; margin: 0; font-size: 16px; }
+.settings fieldset { min-width: min(100%, 250px); margin: 0; padding: 9px; border: 1px solid var(--border); border-radius: 8px; flex: 1; }
+.settings legend { color: var(--muted); font-size: 12px; }
+.settings label { display: grid; gap: 4px; margin-bottom: 7px; color: var(--muted); font-size: 12px; }
+.settings select { min-height: 34px; width: 100%; padding: 4px 7px; background: var(--surface); border: 1px solid var(--border); border-radius: 7px; }
+.settings-actions { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 7px; }
+.workspace { display: grid; grid-template-columns: minmax(282px, .8fr) minmax(0, 1.65fr); gap: 18px; align-items: start; }
+.panel { border: 1px solid var(--border); background: var(--surface); border-radius: 14px; }
+.calendar { padding: 15px 12px; }
+.rdp-root { --rdp-accent-color: var(--accent); --rdp-day-height: 38px; --rdp-day-width: 38px; --rdp-day_button-height: 34px; --rdp-day_button-width: 34px; }
+.rdp-months { max-width: none; }
+.rdp-month { width: 100%; }
+.rdp-month_caption { padding-left: 7px; font-size: 16px; }
+.rdp-month_grid { width: 100%; table-layout: fixed; }
+.rdp-day_button { margin: auto; position: relative; }
+.rdp-day_button:hover { background: var(--tint); }
+.rdp-weekday { color: var(--muted); font-size: 12px; }
+.inRange .rdp-day_button { background: var(--tint); }
+.rdp-selected.inRange .rdp-day_button { background: var(--accent); border-color: var(--accent); color: white; }
+.hasRecords .rdp-day_button::after { position: absolute; content: ''; width: 4px; height: 4px; background: currentColor; border-radius: 50%; bottom: 3px; }
+.range { padding: 12px; display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.range label { display: grid; gap: 5px; color: var(--muted); font-size: 12px; flex: 1; min-width: 126px; }
+.range input { min-width: 0; color: inherit; width: 100%; padding: 7px; min-height: 36px; background: var(--surface); border: 1px solid var(--border); border-radius: 7px; }
+.button { min-height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: 13px; }
+.button:hover { background: var(--tint); }
+.button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.month-button { margin: 8px 6px 0; color: var(--accent); }
+.selection { color: var(--muted); margin-top: 15px; font-size: 13px; }
+.metric-group h2 { font-size: 15px; margin: 13px 0 8px; }
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin: 0; }
+.cards.single-card { grid-template-columns: minmax(0, 1fr); }
+.metric { padding: 10px 8px 9px; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; }
+.metric dt { color: var(--muted); font-size: 12px; }
+.metric dd { font-variant-numeric: tabular-nums; font-weight: 700; font-size: clamp(19px, 3.1vw, 28px); margin: 5px 0 0; }
+.metric-2 dd { color: var(--red); }
+.metric-3 dd { color: var(--accent); }
+.range .error { flex-basis: 100%; margin: 3px 0 0; }
+.error { color: var(--red); font-size: 13px; }
+.state { font-size: 13px; }
+@media (max-width: 680px) { .workspace { grid-template-columns: 1fr; } .calendar { max-width: 420px; width: 100%; } }
+@media (max-width: 370px) { .cards { grid-template-columns: repeat(2, 1fr); } }
+@media (prefers-color-scheme: dark) {
+  :root { color: #e4ecfa; background: #151922; --surface: #1d2430; --border: #303c50; --muted: #a9b9d2; --accent: #779fff; --tint: #273b5d; --red: #ff929e; }
+  .button.primary, .rdp-selected.inRange .rdp-day_button { color: #11192b; }
+}
