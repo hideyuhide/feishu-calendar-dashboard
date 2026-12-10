@@ -31,25 +31,33 @@ export function normalizeFeishuDay(value, display = value) {
 
 export const modeLabels = {
   count: ['记录数'],
-  scores: ['100 分', '80–99 分', '低于 80 分', '待核验'],
+  scores: ['100 分', '80 至低于 100 分', '低于 80 分', '待核验'],
 };
 
-export function aggregateRows(rows, mode) {
-  const days = new Map();
-  for (const { day, score, status } of rows) {
-    if (!day) continue;
-    const counts = days.get(day) ?? modeLabels[mode].map(() => 0);
-    if (mode === 'count') counts[0] += 1;
+export function buildReport(name, mode, rows, tableId) {
+  const metrics = modeLabels[mode];
+  const recordsByDay = new Map();
+  for (const row of rows) {
+    if (!row.day) continue;
+    const buckets = recordsByDay.get(row.day) ?? metrics.map(() => []);
+    if (mode === 'count') buckets[0].push(row);
     else {
-      const points = score === null || !String(score).trim() ? NaN : Number(score);
-      if (points === 100) counts[0] += 1;
-      else if (points >= 80 && points < 100) counts[1] += 1;
-      else if (points < 80) counts[2] += 1;
-      if (/待核验|风险/.test(status ?? '')) counts[3] += 1;
+      const points = row.score == null || !String(row.score).trim() ? NaN : Number(row.score);
+      if (points === 100) buckets[0].push(row);
+      else if (points >= 80 && points < 100) buckets[1].push(row);
+      else if (points < 80) buckets[2].push(row);
+      if (/待核验|风险/.test(row.status ?? '')) buckets[3].push(row);
     }
-    days.set(day, counts);
+    recordsByDay.set(row.day, buckets);
   }
-  return days;
+  const days = new Map(Array.from(recordsByDay, ([day, buckets]) => [day, buckets.map(rows => rows.length)]));
+  return { name, mode, metrics, days, recordsByDay, tableId };
+}
+
+export function recordsInRange(report, { from, to }, metricIndex) {
+  return [...report.recordsByDay.keys()].sort().reverse()
+    .filter(day => day >= from && day <= to)
+    .flatMap(day => report.recordsByDay.get(day)[metricIndex]);
 }
 
 export function sumRange(days, { from, to }, columns) {
@@ -62,8 +70,11 @@ export function sumRange(days, { from, to }, columns) {
 
 export function demoSources(month) {
   const prefix = monthRange(month).from.slice(0, 7);
+  const rows = counts => counts.flatMap(([day, count]) => Array.from({ length: count }, (_, index) => ({
+    day: `${prefix}-${day}`, recordId: `${day}-${index + 1}`, label: `示例记录 ${day}-${index + 1}`,
+  })));
   return [
-    { name: '项目计划', days: new Map([['05', [4]], ['07', [12]], ['08', [7]], ['12', [5]]].map(([day, counts]) => [`${prefix}-${day}`, counts])), metrics: modeLabels.count },
-    { name: '活动登记', days: new Map([['07', [8]], ['08', [14]], ['15', [6]]].map(([day, counts]) => [`${prefix}-${day}`, counts])), metrics: modeLabels.count },
+    buildReport('项目计划', 'count', rows([['05', 4], ['07', 12], ['08', 7], ['12', 5]])),
+    buildReport('活动登记', 'count', rows([['07', 8], ['08', 14], ['15', 6]])),
   ];
 }

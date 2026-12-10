@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { DayPicker } from 'react-day-picker';
 import { zhCN } from 'react-day-picker/locale';
 import 'react-day-picker/style.css';
 import './style.css';
-import { calendarDate, dayKey, demoSources, monthRange, sumRange, todayKey } from './metrics.js';
+import { calendarDate, dayKey, demoSources, monthRange, recordsInRange, sumRange, todayKey } from './metrics.js';
 
 const embedded = window.self !== window.top;
 const today = calendarDate(todayKey());
@@ -105,6 +105,62 @@ function SourceSettings({ host, sources, onChange, onPreview, onSave, busy }) {
 
 const emptySource = () => ({ tableId: '', dateField: '', mode: 'count' });
 
+function RecordDetails({ report, metricIndex, selection, queryLabel, host, onClose }) {
+  const dialog = useRef(null);
+  const [limit, setLimit] = useState(30);
+  const [opening, setOpening] = useState('');
+  const [fallback, setFallback] = useState(null);
+  const [error, setError] = useState('');
+  const rows = recordsInRange(report, selection, metricIndex);
+  const showScores = report.mode === 'scores';
+
+  useEffect(() => { dialog.current.showModal(); }, []);
+
+  async function open(recordId) {
+    setOpening(recordId);
+    setFallback(null);
+    setError('');
+    try {
+      const url = await withTimeout(host.openRecord(report.tableId, recordId));
+      if (url) setFallback({ recordId, url });
+    } catch {
+      setError('无法打开该记录，请重试或检查记录的阅读权限。');
+    } finally {
+      setOpening('');
+    }
+  }
+
+  return <dialog ref={dialog} className="detail-dialog" aria-labelledby="detail-title" onClose={onClose}>
+    <header className="detail-header">
+      <div>
+        <h2 id="detail-title">{report.name} · {report.metrics[metricIndex]}</h2>
+        <p>{queryLabel} · {numberFormat.format(rows.length)} 条记录</p>
+      </div>
+      <button type="button" className="button" onClick={() => dialog.current.close()} autoFocus>关闭</button>
+    </header>
+    {error && <p className="error" role="alert">{error}</p>}
+    {rows.length ? <div className="detail-scroll">
+      <table className="detail-table">
+        <thead><tr><th scope="col">记录</th><th scope="col">日期</th>
+          {showScores && <><th scope="col">分数</th><th scope="col">状态</th></>}
+        </tr></thead>
+        <tbody>{rows.slice(0, limit).map(row => <tr key={row.recordId}>
+          <td>{fallback?.recordId === row.recordId
+            ? <a href={fallback.url} target="_blank" rel="noopener noreferrer">打开 {row.label}</a>
+            : host
+              ? <button type="button" className="record-link" disabled={!!opening} onClick={() => open(row.recordId)}>
+                {opening === row.recordId ? '正在打开…' : row.label}
+              </button>
+              : row.label}</td>
+          <td>{row.day}</td>
+          {showScores && <><td>{row.score?.trim?.() || row.score || (row.score === 0 ? 0 : '—')}</td><td>{row.status || '—'}</td></>}
+        </tr>)}</tbody>
+      </table>
+    </div> : <p>所选日期没有这类记录。</p>}
+    {rows.length > limit && <button type="button" className="button detail-more" onClick={() => setLimit(limit + 30)}>显示更多</button>}
+  </dialog>;
+}
+
 function App() {
   const [month, setMonth] = useState(today);
   const [selection, setSelection] = useState(monthRange(today));
@@ -115,6 +171,7 @@ function App() {
   const [reports, setReports] = useState(() => embedded ? [] : demoSources(today));
   const [host, setHost] = useState(null);
   const [sources, setSources] = useState([emptySource()]);
+  const [details, setDetails] = useState(null);
 
   useEffect(() => {
     if (!embedded) return;
@@ -140,6 +197,7 @@ function App() {
 
   async function load(save = false) {
     if (!host) return;
+    setDetails(null);
     setBusy(true);
     setNotice('');
     try {
@@ -154,6 +212,7 @@ function App() {
   }
 
   function apply(range) {
+    setDetails(null);
     setSelection(range);
     setDraft(range);
     setValidation('');
@@ -177,7 +236,7 @@ function App() {
   return <main className="dashboard">
     <header className="header">
       <div><h1>日历联动看板</h1><p>{embedded ? '按所选日期字段统计 · 北京时间' : '交互示例'}</p></div>
-      {host && !host.configuring && reports.length > 0 && <button type="button" className="button" onClick={() => load()} disabled={busy}>刷新数据</button>}
+      {host && !host.configuring && (reports.length > 0 || notice) && <button type="button" className="button" onClick={() => load()} disabled={busy}>刷新数据</button>}
     </header>
     {host?.configuring && <SourceSettings host={host} sources={sources} onChange={setSources} busy={busy} onPreview={() => load()} onSave={() => load(true)} />}
     <div className="workspace">
@@ -206,15 +265,20 @@ function App() {
           const counts = sumRange(report.days, selection, report.metrics.length);
           return <section className="metric-group" key={`${index}-${report.name}`} aria-label={report.name}>
             <h2>{report.name}</h2>
-            <dl className={report.metrics.length === 1 ? 'cards single-card' : 'cards'}>
-              {report.metrics.map((metric, i) => <div className={`metric metric-${i}`} key={metric}>
-                <dt>{metric}</dt><dd>{numberFormat.format(counts[i])}</dd>
-              </div>)}
-            </dl>
+            <div className={report.metrics.length === 1 ? 'cards single-card' : 'cards'}>
+              {report.metrics.map((metric, i) => <button type="button" className={`metric metric-${i}`} key={metric}
+                aria-haspopup="dialog" disabled={busy}
+                aria-label={`${report.name}，${metric}，${numberFormat.format(counts[i])} 条，查看明细`}
+                onClick={() => setDetails({ report, metricIndex: i })}>
+                <span className="metric-label">{metric}</span>
+                <span className="metric-value">{numberFormat.format(counts[i])}<span className="metric-chevron" aria-hidden="true">›</span></span>
+              </button>)}
+            </div>
           </section>;
         })}
       </section>
     </div>
+    {details && <RecordDetails {...details} selection={selection} queryLabel={queryLabel} host={host} onClose={() => setDetails(null)} />}
   </main>;
 }
 

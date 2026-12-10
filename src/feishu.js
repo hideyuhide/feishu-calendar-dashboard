@@ -1,5 +1,5 @@
 import { bitable, dashboard, DashboardState, FieldType, SourceType } from '@lark-base-open/js-sdk';
-import { aggregateRows, modeLabels, normalizeFeishuDay } from './metrics.js';
+import { buildReport, normalizeFeishuDay } from './metrics.js';
 
 export const configuring = [DashboardState.Create, DashboardState.Config].includes(dashboard.state);
 const dateTypes = new Set([FieldType.DateTime, FieldType.CreatedTime, FieldType.ModifiedTime]);
@@ -28,42 +28,6 @@ function dateQuery(source, dataRange = { type: SourceType.ALL }) {
   return { tableId: source.tableId, dataRange, groups: [{ fieldId: source.dateField }], series: 'COUNTA' };
 }
 
-function filtersFor(source) {
-  if (source.mode === 'count') return [undefined];
-  const score = (operator, value) => ({ fieldId: source.scoreField, fieldType: FieldType.Number, operator, value });
-  const status = value => ({ fieldId: source.statusField, fieldType: FieldType.Text, operator: 'contains', value });
-  return [
-    { conjunction: 'and', conditions: [score('is', 100)] },
-    { conjunction: 'and', conditions: [score('isGreaterEqual', 80), score('isLess', 100)] },
-    { conjunction: 'and', conditions: [score('isLess', 80)] },
-    { conjunction: 'or', conditions: [status('待核验'), status('风险')] },
-  ];
-}
-
-async function aggregateInFeishu(source) {
-  const dataRanges = await dashboard.getTableDataRange(source.tableId);
-  const range = dataRanges.find(item => item.type === SourceType.ALL);
-  if (!range) throw new Error('没有可用的整表数据范围');
-  const filters = filtersFor(source);
-  const responses = await Promise.all(filters.map(filterInfo => dashboard.getPreviewData(
-    dateQuery(source, filterInfo ? { ...range, filterInfo } : range),
-  )));
-  const days = new Map();
-  responses.forEach((rows, index) => {
-    if (!Array.isArray(rows) || (rows.length && rows[0].length !== 2)) throw new Error('统计列与预期不符');
-    for (const [date, value] of rows.slice(1)) {
-      const day = normalizeFeishuDay(date?.value, date?.text);
-      if (!day) continue;
-      const count = Number(value?.value);
-      if (!Number.isSafeInteger(count) || count < 0) throw new Error('飞书返回了无效计数');
-      const counts = days.get(day) ?? Array(filters.length).fill(0);
-      counts[index] += count;
-      days.set(day, counts);
-    }
-  });
-  return days;
-}
-
 async function readField(table, id) {
   const field = await table.getFieldById(id);
   const values = new Map();
@@ -79,29 +43,62 @@ async function readField(table, id) {
   }
 }
 
-async function aggregateInBrowser(source) {
+async function loadSource(source) {
   const table = await bitable.base.getTableById(source.tableId);
+  const metadata = await table.getFieldMetaList();
   const fields = source.mode === 'count' ? [source.dateField] : [source.dateField, source.scoreField, source.statusField];
   const [dates, scores, statuses] = await Promise.all(fields.map(id => readField(table, id)));
-  return aggregateRows(Array.from(dates, ([recordId, date]) => ({
-    day: normalizeFeishuDay(date), score: scores?.get(recordId) ?? null, status: statuses?.get(recordId) ?? '',
-  })), source.mode);
+  const byName = name => metadata.find(field => field.name.trim().toLowerCase() === name)?.id;
+  const ticketField = byName('工单号') ?? byName('工单编号');
+  const conversationField = byName('会话id') ?? byName('会话编号');
+  const primaryField = metadata.find(field => field.isPrimary)?.id;
+  const labels = await Promise.all([...new Set([ticketField, conversationField, primaryField].filter(Boolean))]
+    .map(async id => [id, await readField(table, id).catch(() => new Map())]));
+  const labelValues = new Map(labels);
+  const getLabel = (fieldId, recordId) => String(labelValues.get(fieldId)?.get(recordId) ?? '').trim();
+  const rows = Array.from(dates, ([recordId, date]) => {
+    const ticket = getLabel(ticketField, recordId);
+    const conversation = getLabel(conversationField, recordId);
+    return {
+      recordId,
+      day: normalizeFeishuDay(date),
+      score: scores?.get(recordId),
+      status: statuses?.get(recordId),
+      label: ticket || conversation || getLabel(primaryField, recordId) || recordId,
+    };
+  });
+  return buildReport(source.name, source.mode, rows, source.tableId);
 }
 
 export async function loadSources(sources) {
-  return Promise.all(sources.map(async source => {
-    let days;
-    try {
-      days = await aggregateInFeishu(source);
-    } catch (aggregateError) {
+  const reports = [];
+  for (const source of sources) {
+    for (let attempt = 0; ; attempt += 1) {
       try {
-        days = await aggregateInBrowser(source);
-      } catch (readError) {
-        throw new Error(`「${source.name}」无法读取统计，请检查字段和阅读权限。${readError?.message ?? aggregateError?.message ?? ''}`);
+        reports.push(await loadSource(source));
+        break;
+      } catch (error) {
+        const transient = /field not found|table not loaded|table not found/i.test(error?.message ?? '');
+        if (!transient || attempt === 3) {
+          throw new Error(`「${source.name}」无法读取统计，请检查字段和阅读权限。${error?.message ?? ''}`);
+        }
+        await new Promise(resolve => setTimeout(resolve, 600 * (attempt + 1)));
       }
     }
-    return { name: source.name, metrics: modeLabels[source.mode], days };
-  }));
+  }
+  return reports;
+}
+
+export async function openRecord(tableId, recordId) {
+  try {
+    if (await bitable.ui.showRecordDetailDialog({ tableId, recordId })) return;
+  } catch {
+    // Use the record link when the host cannot show the detail dialog.
+  }
+  const table = await bitable.base.getTableById(tableId);
+  const url = new URL(await table.getRecordShareLink(recordId));
+  if (url.protocol !== 'https:') throw new Error('飞书未返回有效的记录链接');
+  return url.href;
 }
 
 export function saveSources(sources) {
