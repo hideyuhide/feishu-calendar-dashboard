@@ -113,6 +113,7 @@ function RecordDetails({ report, metricIndex, selection, queryLabel, host, onClo
   const [error, setError] = useState('');
   const rows = recordsInRange(report, selection, metricIndex);
   const showScores = report.mode === 'scores';
+  const reviewedOnly = report.reviewIndex != null && metricIndex >= report.reviewIndex;
 
   useEffect(() => { dialog.current.showModal(); }, []);
 
@@ -133,7 +134,7 @@ function RecordDetails({ report, metricIndex, selection, queryLabel, host, onClo
   return <dialog ref={dialog} className="detail-dialog" aria-labelledby="detail-title" onClose={onClose}>
     <header className="detail-header">
       <div>
-        <h2 id="detail-title">{report.name} · {report.metrics[metricIndex]}</h2>
+        <h2 id="detail-title">{report.name} · {reviewedOnly && '人工核验完成 · '}{report.metrics[metricIndex]}</h2>
         <p>{queryLabel} · {numberFormat.format(rows.length)} 条记录</p>
       </div>
       <button type="button" className="button" onClick={() => dialog.current.close()} autoFocus>关闭</button>
@@ -263,16 +264,32 @@ function App() {
         {!busy && !notice && !reports.length && <p className="state">请设置数据源后预览。</p>}
         {reports.map((report, index) => {
           const counts = sumRange(report.days, selection, report.metrics.length);
+          const { reviewIndex } = report;
+          const scoreMetrics = reviewIndex == null ? report.metrics : report.metrics.slice(0, reviewIndex);
           return <section className="metric-group" key={`${index}-${report.name}`} aria-label={report.name}>
             <h2>{report.name}</h2>
-            <div className={report.metrics.length === 1 ? 'cards single-card' : 'cards'}>
-              {report.metrics.map((metric, i) => <button type="button" className={`metric metric-${i}`} key={metric}
-                aria-haspopup="dialog" disabled={busy}
-                aria-label={`${report.name}，${metric}，${numberFormat.format(counts[i])} 条，查看明细`}
-                onClick={() => setDetails({ report, metricIndex: i })}>
-                <span className="metric-label">{metric}</span>
-                <span className="metric-value">{numberFormat.format(counts[i])}<span className="metric-chevron" aria-hidden="true">›</span></span>
-              </button>)}
+            <div className={scoreMetrics.length === 1 ? 'cards single-card' : 'cards'}>
+              {scoreMetrics.map((metric, metricIndex) => {
+                const total = numberFormat.format(counts[metricIndex]);
+                const reviewedIndex = reviewIndex == null ? null : reviewIndex + metricIndex;
+                const reviewed = reviewedIndex == null ? null : numberFormat.format(counts[reviewedIndex]);
+                return <div className={`metric-card metric-${metricIndex}`} key={metric}>
+                  <button type="button" className="metric"
+                    aria-haspopup="dialog" disabled={busy}
+                    aria-label={`${report.name}，${metric}，${total} 条，查看明细`}
+                    onClick={() => setDetails({ report, metricIndex })}>
+                    <span className="metric-label">{metric}</span>
+                    <span className="metric-value">{total}<span className="metric-chevron" aria-hidden="true">›</span></span>
+                  </button>
+                  {reviewedIndex != null && <button type="button" className="metric-review"
+                    aria-haspopup="dialog" disabled={busy}
+                    aria-label={`${report.name}，人工核验完成，${metric}，${reviewed} 条，查看明细`}
+                    onClick={() => setDetails({ report, metricIndex: reviewedIndex })}>
+                    <span>人工核验</span>
+                    <span className="metric-review-value">{reviewed}<span className="metric-chevron" aria-hidden="true">›</span></span>
+                  </button>}
+                </div>;
+              })}
             </div>
           </section>;
         })}

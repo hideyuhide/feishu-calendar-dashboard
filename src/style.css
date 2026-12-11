@@ -42,24 +42,31 @@ h1 { font-size: clamp(24px, 4vw, 36px); margin: 0 0 5px; letter-spacing: -.045em
 .inRange .rdp-day_button { background: var(--tint); }
 .rdp-selected.inRange .rdp-day_button { background: var(--accent); border-color: var(--accent); color: white; }
 .hasRecords .rdp-day_button::after { position: absolute; content: ''; width: 4px; height: 4px; background: currentColor; border-radius: 50%; bottom: 3px; }
-.range { padding: 12px; display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.range { margin-bottom: 16px; padding: 12px; display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
 .range label { display: grid; gap: 5px; color: var(--muted); font-size: 12px; flex: 1; min-width: 126px; }
 .range input { min-width: 0; color: inherit; width: 100%; padding: 7px; min-height: 36px; background: var(--surface); border: 1px solid var(--border); border-radius: 7px; }
 .button { min-height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: 13px; }
 .button:hover { background: var(--tint); }
 .button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
 .month-button { margin: 8px 6px 0; color: var(--accent); }
-.selection { color: var(--muted); margin-top: 15px; font-size: 13px; }
+.selection { color: var(--muted); font-size: 13px; }
 .metric-group h2 { font-size: 15px; margin: 13px 0 8px; }
 .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin: 0; }
 .cards.single-card { grid-template-columns: minmax(0, 1fr); }
-.metric { min-width: 0; padding: 10px 8px 9px; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; text-align: left; }
-.metric:hover { border-color: var(--accent); background: var(--tint); }
+.metric-card { min-width: 0; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; }
+.metric { flex: 1; padding: 10px 8px 9px; border-radius: 8px; text-align: left; }
+.metric-card:has(.metric-review) .metric { border-radius: 8px 8px 0 0; }
+.metric, .metric-review { min-width: 0; width: 100%; border: 0; background: transparent; }
+.metric:hover, .metric-review:hover { background: var(--tint); }
+.metric:focus-visible, .metric-review:focus-visible { outline-offset: -2px; }
 .metric-label { display: block; color: var(--muted); font-size: 12px; }
 .metric-value { display: flex; justify-content: space-between; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; font-weight: 700; font-size: clamp(19px, 3.1vw, 28px); margin-top: 5px; }
 .metric-chevron { color: var(--muted); font-size: 17px; font-weight: 400; }
 .metric-2 .metric-value { color: var(--red); }
 .metric-3 .metric-value { color: var(--accent); }
+.metric-review { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 31px; padding: 3px 8px; border-top: 1px solid var(--border); border-radius: 0 0 8px 8px; color: var(--muted); font-size: 11px; text-align: left; }
+.metric-review-value { display: flex; align-items: center; gap: 4px; color: var(--accent); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.metric-review .metric-chevron { font-size: 13px; }
 .detail-dialog { width: min(640px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 16px; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
 .detail-dialog::backdrop { background: #0a1223a6; }
 .detail-header { display: flex; justify-content: space-between; align-items: start; gap: 14px; margin-bottom: 12px; }

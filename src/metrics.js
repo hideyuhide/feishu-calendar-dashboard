@@ -34,24 +34,30 @@ export const modeLabels = {
   scores: ['100 分', '80 至低于 100 分', '低于 80 分', '待核验'],
 };
 
-export function buildReport(name, mode, rows, tableId) {
-  const metrics = modeLabels[mode];
+export function buildReport(name, mode, rows, tableId, trackReview = false) {
+  const baseMetrics = modeLabels[mode];
+  const reviewIndex = trackReview ? baseMetrics.length : null;
+  const metrics = trackReview ? [...baseMetrics, ...baseMetrics] : baseMetrics;
   const recordsByDay = new Map();
   for (const row of rows) {
     if (!row.day) continue;
     const buckets = recordsByDay.get(row.day) ?? metrics.map(() => []);
-    if (mode === 'count') buckets[0].push(row);
+    function countInBucket(index) {
+      buckets[index].push(row);
+      if (trackReview && row.reviewed === true) buckets[reviewIndex + index].push(row);
+    }
+    if (mode === 'count') countInBucket(0);
     else {
       const points = row.score == null || !String(row.score).trim() ? NaN : Number(row.score);
-      if (points === 100) buckets[0].push(row);
-      else if (points >= 80 && points < 100) buckets[1].push(row);
-      else if (points < 80) buckets[2].push(row);
-      if (/待核验|风险/.test(row.status ?? '')) buckets[3].push(row);
+      if (points === 100) countInBucket(0);
+      else if (points >= 80 && points < 100) countInBucket(1);
+      else if (points < 80) countInBucket(2);
+      if (/待核验|风险/.test(row.status ?? '')) countInBucket(3);
     }
     recordsByDay.set(row.day, buckets);
   }
   const days = new Map(Array.from(recordsByDay, ([day, buckets]) => [day, buckets.map(rows => rows.length)]));
-  return { name, mode, metrics, days, recordsByDay, tableId };
+  return { name, mode, metrics, reviewIndex, days, recordsByDay, tableId };
 }
 
 export function recordsInRange(report, { from, to }, metricIndex) {
@@ -70,11 +76,16 @@ export function sumRange(days, { from, to }, columns) {
 
 export function demoSources(month) {
   const prefix = monthRange(month).from.slice(0, 7);
-  const rows = counts => counts.flatMap(([day, count]) => Array.from({ length: count }, (_, index) => ({
-    day: `${prefix}-${day}`, recordId: `${day}-${index + 1}`, label: `示例记录 ${day}-${index + 1}`,
+  const rows = daily => daily.flatMap(([day, count, reviewed]) => Array.from({ length: count }, (_, index) => ({
+    day: `${prefix}-${day}`,
+    recordId: `${day}-${index + 1}`,
+    label: `示例记录 ${day}-${index + 1}`,
+    score: [100, 100, 90, 75][index % 4],
+    status: index % 7 === 0 ? '待核验' : '已完成',
+    reviewed: index < reviewed,
   })));
   return [
-    buildReport('项目计划', 'count', rows([['05', 4], ['07', 12], ['08', 7], ['12', 5]])),
-    buildReport('活动登记', 'count', rows([['07', 8], ['08', 14], ['15', 6]])),
+    buildReport('仅会话记录', 'scores', rows([['07', 12, 2], ['08', 25, 5], ['09', 31, 3]]), undefined, true),
+    buildReport('会话记录-及工单', 'scores', rows([['07', 8, 1], ['08', 19, 2], ['09', 21, 0]]), undefined, true),
   ];
 }

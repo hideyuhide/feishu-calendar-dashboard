@@ -28,13 +28,13 @@ function dateQuery(source, dataRange = { type: SourceType.ALL }) {
   return { tableId: source.tableId, dataRange, groups: [{ fieldId: source.dateField }], series: 'COUNTA' };
 }
 
-async function readField(table, id) {
+async function readField(table, id, stringValue = true) {
   const field = await table.getFieldById(id);
   const values = new Map();
   const seenTokens = new Set();
   let pageToken;
   while (true) {
-    const page = await field.getFieldValueListByPage({ pageSize: 200, pageToken, stringValue: true });
+    const page = await field.getFieldValueListByPage({ pageSize: 200, pageToken, stringValue });
     for (const { recordId, value } of page.fieldValues) values.set(recordId, value);
     if (!page.hasMore) return values;
     pageToken = page.pageToken;
@@ -46,9 +46,16 @@ async function readField(table, id) {
 async function loadSource(source) {
   const table = await bitable.base.getTableById(source.tableId);
   const metadata = await table.getFieldMetaList();
-  const fields = source.mode === 'count' ? [source.dateField] : [source.dateField, source.scoreField, source.statusField];
-  const [dates, scores, statuses] = await Promise.all(fields.map(id => readField(table, id)));
   const byName = name => metadata.find(field => field.name.trim().toLowerCase() === name)?.id;
+  const reviewField = metadata.find(field => field.type === FieldType.Checkbox && field.name.trim() === '人工核验完成');
+  const phaseField = reviewField ? byName('座席会话类型') : undefined;
+  const [dates, scores, statuses, reviewFlags, phases] = await Promise.all([
+    readField(table, source.dateField),
+    source.mode === 'scores' ? readField(table, source.scoreField) : undefined,
+    source.mode === 'scores' ? readField(table, source.statusField) : undefined,
+    reviewField ? readField(table, reviewField.id, false) : undefined,
+    phaseField ? readField(table, phaseField, false) : undefined,
+  ]);
   const ticketField = byName('工单号') ?? byName('工单编号');
   const conversationField = byName('会话id') ?? byName('会话编号');
   const primaryField = metadata.find(field => field.isPrimary)?.id;
@@ -64,10 +71,11 @@ async function loadSource(source) {
       day: normalizeFeishuDay(date),
       score: scores?.get(recordId),
       status: statuses?.get(recordId),
+      reviewed: reviewFlags?.get(recordId) === true && (!phaseField || phases.get(recordId)?.text === '座席阶段'),
       label: ticket || conversation || getLabel(primaryField, recordId) || recordId,
     };
   });
-  return buildReport(source.name, source.mode, rows, source.tableId);
+  return buildReport(source.name, source.mode, rows, source.tableId, Boolean(reviewField));
 }
 
 export async function loadSources(sources) {
