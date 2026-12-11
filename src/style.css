@@ -63,6 +63,7 @@ h1 { font-size: clamp(24px, 4vw, 36px); margin: 0 0 5px; letter-spacing: -.045em
 .metric:hover, .metric-review:hover { background: var(--tint); }
 .metric:focus-visible, .metric-review:focus-visible { outline-offset: -2px; }
 .metric-label { display: block; color: var(--muted); font-size: 12px; }
+.metric-original { margin-inline-start: 5px; font-size: 10px; white-space: nowrap; }
 .metric-value { display: flex; justify-content: space-between; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; font-weight: 700; font-size: clamp(19px, 3.1vw, 28px); margin-top: 5px; }
 .metric-chevron { color: var(--muted); font-size: 17px; font-weight: 400; }
 .metric-2 .metric-value { color: var(--red); }

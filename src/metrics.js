@@ -54,6 +54,7 @@ export function buildReport(name, mode, rows, tableId, trackReview = false, scor
   const baseMetrics = mode === 'count' ? ['记录数'] : [
     `${fullScore} 分`, `${middleMin} 至低于 ${fullScore} 分`, `低于 ${middleMin} 分`, '待核验',
   ];
+  const pendingIndex = mode === 'scores' ? baseMetrics.length - 1 : null;
   const reviewIndex = trackReview ? baseMetrics.length : null;
   const metrics = trackReview ? [...baseMetrics, ...baseMetrics] : baseMetrics;
   const recordsByDay = new Map();
@@ -70,18 +71,20 @@ export function buildReport(name, mode, rows, tableId, trackReview = false, scor
       else if (Number.isFinite(points) && points < middleMin) scoreIndex = 2;
       else scoreIndex = null;
     }
-    const awaitingReview = pending && !reviewed;
-    if (scoreIndex === null && !awaitingReview) continue;
+    if (scoreIndex === null && !pending) continue;
     const buckets = recordsByDay.get(row.day) ?? metrics.map(() => []);
     if (scoreIndex !== null) {
       buckets[scoreIndex].push(row);
       if (reviewed && !pending) buckets[reviewIndex + scoreIndex].push(row);
     }
-    if (awaitingReview) buckets[3].push(row);
+    if (pending) {
+      const pendingBucket = reviewed ? reviewIndex + pendingIndex : pendingIndex;
+      buckets[pendingBucket].push(row);
+    }
     recordsByDay.set(row.day, buckets);
   }
   const days = new Map(Array.from(recordsByDay, ([day, buckets]) => [day, buckets.map(rows => rows.length)]));
-  return { name, mode, metrics, reviewIndex, days, recordsByDay, tableId };
+  return { name, mode, metrics, pendingIndex, reviewIndex, days, recordsByDay, tableId };
 }
 
 export function recordsInRange(report, { from, to }, metricIndex) {

@@ -123,7 +123,7 @@ function ScoreRuleSettings({ rules, onChange }) {
       <input type="text" value={rules.pendingStatuses} placeholder="待核验，风险"
         onChange={event => onChange({ ...rules, pendingStatuses: event.target.value })} />
     </label>
-    <p className="score-rule-note">分数档根据分数字段统计。待核验卡只统计状态包含任一关键词且尚未完成人工核验的记录。</p>
+    <p className="score-rule-note">分数档根据分数字段统计。状态包含任一关键词的记录，按核验进度显示在「待核验」卡中。</p>
     {!validScoreRules(rules) && <p className="error" role="alert">请填写状态关键词，并使中间档起分大于等于 0 且低于满分。</p>}
   </fieldset>;
 }
@@ -298,12 +298,14 @@ function App() {
                 const total = numberFormat.format(counts[metricIndex]);
                 const reviewedIndex = reviewIndex == null ? null : reviewIndex + metricIndex;
                 const reviewed = reviewedIndex == null ? null : numberFormat.format(counts[reviewedIndex]);
+                const isPendingProgress = metricIndex === report.pendingIndex && reviewedIndex != null;
+                const originalPending = isPendingProgress ? numberFormat.format(counts[metricIndex] + counts[reviewedIndex]) : null;
                 return <div className={`metric-card metric-${metricIndex}`} key={metric}>
                   <button type="button" className="metric"
                     aria-haspopup="dialog" disabled={busy}
-                    aria-label={`${report.name}，${metric}，${total} 条，查看明细`}
+                    aria-label={`${report.name}，${metric}，${isPendingProgress ? `剩余 ${total} 条，原共 ${originalPending} 条` : `${total} 条`}，查看明细`}
                     onClick={() => setDetails({ report, metricIndex })}>
-                    <span className="metric-label">{metric}</span>
+                    <span className="metric-label">{metric}{isPendingProgress && <small className="metric-original">原共 {originalPending} 条</small>}</span>
                     <span className="metric-value">{total}<span className="metric-chevron" aria-hidden="true">›</span></span>
                   </button>
                   {reviewedIndex != null && <button type="button" className="metric-review"
