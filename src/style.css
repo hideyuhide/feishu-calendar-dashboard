@@ -81,6 +81,9 @@ h1 { font-size: clamp(24px, 4vw, 36px); margin: 0 0 5px; letter-spacing: -.045em
 .detail-table thead { position: sticky; top: 0; background: var(--surface); }
 .detail-table th, .detail-table td { border-bottom: 1px solid var(--border); padding: 8px 5px; vertical-align: top; }
 .detail-table td:nth-child(2) { white-space: nowrap; }
+.detail-table .detail-review { text-align: center; white-space: nowrap; }
+.review-check { display: inline-grid; place-items: center; width: 16px; height: 16px; border: 1px solid var(--muted); border-radius: 4px; vertical-align: middle; }
+.review-check.is-checked { border-color: #55c968; background: #55c968; color: #102a17; font-size: 12px; font-weight: 700; line-height: 1; }
 .record-link, .detail-table a { color: var(--accent); text-decoration: underline; overflow-wrap: anywhere; }
 .record-link { background: transparent; border: 0; padding: 0; text-align: left; }
 .detail-more { margin-top: 12px; }

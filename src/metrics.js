@@ -103,14 +103,18 @@ export function sumRange(days, { from, to }, columns) {
 
 export function demoSources(month) {
   const prefix = monthRange(month).from.slice(0, 7);
-  const rows = daily => daily.flatMap(([day, count, reviewed]) => Array.from({ length: count }, (_, index) => ({
-    day: `${prefix}-${day}`,
-    recordId: `${day}-${index + 1}`,
-    label: `示例记录 ${day}-${index + 1}`,
-    score: [100, 100, 90, 75][index % 4],
-    status: index % 7 === 0 ? '待核验' : '已完成',
-    reviewed: index < reviewed,
-  })));
+  const rows = daily => daily.flatMap(([day, count, reviewedCount]) => Array.from({ length: count }, (_, index) => {
+    const reviewChecked = index < reviewedCount;
+    return {
+      day: `${prefix}-${day}`,
+      recordId: `${day}-${index + 1}`,
+      label: `示例记录 ${day}-${index + 1}`,
+      score: [100, 100, 90, 75][index % 4],
+      status: index % 7 === 0 ? '待核验' : '已完成',
+      reviewChecked,
+      reviewed: reviewChecked,
+    };
+  }));
   return [
     buildReport('仅会话记录', 'scores', rows([['07', 12, 2], ['08', 25, 5], ['09', 31, 3]]), undefined, true),
     buildReport('会话记录-及工单', 'scores', rows([['07', 8, 1], ['08', 19, 2], ['09', 21, 0]]), undefined, true),

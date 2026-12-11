@@ -66,12 +66,14 @@ async function loadSource(source) {
   const rows = Array.from(dates, ([recordId, date]) => {
     const ticket = getLabel(ticketField, recordId);
     const conversation = getLabel(conversationField, recordId);
+    const reviewChecked = reviewFlags?.get(recordId) === true;
     return {
       recordId,
       day: normalizeFeishuDay(date),
       score: scores?.get(recordId),
       status: statuses?.get(recordId),
-      reviewed: reviewFlags?.get(recordId) === true && (!phaseField || phases.get(recordId)?.text === '座席阶段'),
+      reviewChecked,
+      reviewed: reviewChecked && (!phaseField || phases.get(recordId)?.text === '座席阶段'),
       label: ticket || conversation || getLabel(primaryField, recordId) || recordId,
     };
   });

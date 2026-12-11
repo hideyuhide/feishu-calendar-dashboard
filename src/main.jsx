@@ -138,7 +138,11 @@ function RecordDetails({ report, metricIndex, selection, queryLabel, host, onClo
   const [error, setError] = useState('');
   const rows = recordsInRange(report, selection, metricIndex);
   const showScores = report.mode === 'scores';
-  const reviewedOnly = report.reviewIndex != null && metricIndex >= report.reviewIndex;
+  const showReview = report.reviewIndex != null;
+  const reviewedOnly = showReview && metricIndex >= report.reviewIndex;
+  const reviewedPending = reviewedOnly && report.pendingIndex != null
+    && metricIndex === report.reviewIndex + report.pendingIndex;
+  const detailCategory = reviewedPending ? '原待核验' : report.metrics[metricIndex];
 
   useEffect(() => { dialog.current.showModal(); }, []);
 
@@ -159,7 +163,7 @@ function RecordDetails({ report, metricIndex, selection, queryLabel, host, onClo
   return <dialog ref={dialog} className="detail-dialog" aria-labelledby="detail-title" onClose={onClose}>
     <header className="detail-header">
       <div>
-        <h2 id="detail-title">{report.name} · {reviewedOnly && '人工核验完成 · '}{report.metrics[metricIndex]}</h2>
+        <h2 id="detail-title">{report.name} · {reviewedOnly && '人工核验完成 · '}{detailCategory}</h2>
         <p>{queryLabel} · {numberFormat.format(rows.length)} 条记录</p>
       </div>
       <button type="button" className="button" onClick={() => dialog.current.close()} autoFocus>关闭</button>
@@ -169,6 +173,7 @@ function RecordDetails({ report, metricIndex, selection, queryLabel, host, onClo
       <table className="detail-table">
         <thead><tr><th scope="col">记录</th><th scope="col">日期</th>
           {showScores && <><th scope="col">分数</th><th scope="col">状态</th></>}
+          {showReview && <th scope="col" className="detail-review">人工核验完成</th>}
         </tr></thead>
         <tbody>{rows.slice(0, limit).map(row => <tr key={row.recordId}>
           <td>{fallback?.recordId === row.recordId
@@ -179,7 +184,16 @@ function RecordDetails({ report, metricIndex, selection, queryLabel, host, onClo
               </button>
               : row.label}</td>
           <td>{row.day}</td>
-          {showScores && <><td>{row.score?.trim?.() || row.score || (row.score === 0 ? 0 : '—')}</td><td>{row.status || '—'}</td></>}
+          {showScores && <>
+            <td>{row.score?.trim?.() || row.score || (row.score === 0 ? 0 : '—')}</td>
+            <td>{row.reviewChecked ? '已人工核验' : row.status || '—'}</td>
+          </>}
+          {showReview && <td className="detail-review">
+            <span className={`review-check${row.reviewChecked ? ' is-checked' : ''}`} role="img"
+              aria-label={row.reviewChecked ? '已勾选' : '未勾选'} title={row.reviewChecked ? '已勾选' : '未勾选'}>
+              {row.reviewChecked && '✓'}
+            </span>
+          </td>}
         </tr>)}</tbody>
       </table>
     </div> : <p>所选日期没有这类记录。</p>}
