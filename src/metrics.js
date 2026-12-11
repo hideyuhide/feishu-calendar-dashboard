@@ -29,31 +29,55 @@ export function normalizeFeishuDay(value, display = value) {
   throw new Error('无法识别日期字段的显示格式');
 }
 
-export const modeLabels = {
-  count: ['记录数'],
-  scores: ['100 分', '80 至低于 100 分', '低于 80 分', '待核验'],
+export const defaultScoreRules = {
+  fullScore: 100,
+  middleMin: 80,
+  pendingStatuses: '待核验，风险',
 };
 
-export function buildReport(name, mode, rows, tableId, trackReview = false) {
-  const baseMetrics = modeLabels[mode];
+const scoreValue = value => value == null || !String(value).trim() ? NaN : Number(value);
+const statusKeywords = value => typeof value === 'string' ? value.split(/[,，、\n]/).map(part => part.trim()).filter(Boolean) : [];
+
+export function validScoreRules(rules) {
+  const fullScore = scoreValue(rules.fullScore);
+  const middleMin = scoreValue(rules.middleMin);
+  return Number.isFinite(fullScore) && Number.isFinite(middleMin)
+    && middleMin >= 0 && middleMin < fullScore && statusKeywords(rules.pendingStatuses).length > 0;
+}
+
+export function buildReport(name, mode, rows, tableId, trackReview = false, scoreRules) {
+  const suppliedRules = { ...defaultScoreRules, ...scoreRules };
+  const rules = validScoreRules(suppliedRules) ? suppliedRules : defaultScoreRules;
+  const fullScore = scoreValue(rules.fullScore);
+  const middleMin = scoreValue(rules.middleMin);
+  const pendingStatuses = statusKeywords(rules.pendingStatuses);
+  const baseMetrics = mode === 'count' ? ['记录数'] : [
+    `${fullScore} 分`, `${middleMin} 至低于 ${fullScore} 分`, `低于 ${middleMin} 分`, '待核验',
+  ];
   const reviewIndex = trackReview ? baseMetrics.length : null;
   const metrics = trackReview ? [...baseMetrics, ...baseMetrics] : baseMetrics;
   const recordsByDay = new Map();
   for (const row of rows) {
     if (!row.day) continue;
+    const reviewed = trackReview && row.reviewed === true;
+    let scoreIndex = 0;
+    let pending = false;
+    if (mode === 'scores') {
+      pending = pendingStatuses.some(keyword => String(row.status ?? '').includes(keyword));
+      const points = scoreValue(row.score);
+      if (points === fullScore) scoreIndex = 0;
+      else if (points >= middleMin && points < fullScore) scoreIndex = 1;
+      else if (Number.isFinite(points) && points < middleMin) scoreIndex = 2;
+      else scoreIndex = null;
+    }
+    const awaitingReview = pending && !reviewed;
+    if (scoreIndex === null && !awaitingReview) continue;
     const buckets = recordsByDay.get(row.day) ?? metrics.map(() => []);
-    function countInBucket(index) {
-      buckets[index].push(row);
-      if (trackReview && row.reviewed === true) buckets[reviewIndex + index].push(row);
+    if (scoreIndex !== null) {
+      buckets[scoreIndex].push(row);
+      if (reviewed && !pending) buckets[reviewIndex + scoreIndex].push(row);
     }
-    if (mode === 'count') countInBucket(0);
-    else {
-      const points = row.score == null || !String(row.score).trim() ? NaN : Number(row.score);
-      if (points === 100) countInBucket(0);
-      else if (points >= 80 && points < 100) countInBucket(1);
-      else if (points < 80) countInBucket(2);
-      if (/待核验|风险/.test(row.status ?? '')) countInBucket(3);
-    }
+    if (awaitingReview) buckets[3].push(row);
     recordsByDay.set(row.day, buckets);
   }
   const days = new Map(Array.from(recordsByDay, ([day, buckets]) => [day, buckets.map(rows => rows.length)]));

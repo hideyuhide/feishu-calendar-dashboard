@@ -4,7 +4,7 @@ import { DayPicker } from 'react-day-picker';
 import { zhCN } from 'react-day-picker/locale';
 import 'react-day-picker/style.css';
 import './style.css';
-import { calendarDate, dayKey, demoSources, monthRange, recordsInRange, sumRange, todayKey } from './metrics.js';
+import { calendarDate, dayKey, defaultScoreRules, demoSources, monthRange, recordsInRange, sumRange, todayKey, validScoreRules } from './metrics.js';
 
 const embedded = window.self !== window.top;
 const today = calendarDate(todayKey());
@@ -60,7 +60,8 @@ function SourceSettings({ host, sources, onChange, onPreview, onSave, busy }) {
   }
 
   const valid = sources.every(source => source.tableId && source.dateField
-    && (source.mode !== 'scores' || (source.scoreField && source.statusField)));
+    && (source.mode !== 'scores' || (source.scoreField && source.statusField
+      && validScoreRules({ ...defaultScoreRules, ...source.scoreRules }))));
 
   function fieldSelect(label, source, index, key, filter) {
     const options = (fieldsByTable[source.tableId] ?? []).filter(filter);
@@ -91,6 +92,8 @@ function SourceSettings({ host, sources, onChange, onPreview, onSave, busy }) {
       {source.mode === 'scores' && <>
         {fieldSelect('分数字段', source, index, 'scoreField', host.isScoreField)}
         {fieldSelect('状态字段', source, index, 'statusField', host.isStatusField)}
+        <ScoreRuleSettings rules={{ ...defaultScoreRules, ...source.scoreRules }}
+          onChange={scoreRules => changeSource(index, { scoreRules })} />
       </>}
       {sources.length > 1 && <button type="button" className="button" onClick={() => onChange(sources.filter((_, i) => i !== index))}>移除数据源 {index + 1}</button>}
     </fieldset>)}
@@ -101,6 +104,28 @@ function SourceSettings({ host, sources, onChange, onPreview, onSave, busy }) {
       <button type="button" className="button primary" disabled={!valid || busy} onClick={onSave}>保存设置</button>
     </div>
   </section>;
+}
+
+function ScoreRuleSettings({ rules, onChange }) {
+  return <fieldset className="score-rules">
+    <legend>分类筛选规则</legend>
+    <div className="score-rule-thresholds">
+      <label>满分
+        <input type="number" min="0" step="any" value={rules.fullScore}
+          onChange={event => onChange({ ...rules, fullScore: event.target.value })} />
+      </label>
+      <label>中间档起分
+        <input type="number" min="0" step="any" value={rules.middleMin}
+          onChange={event => onChange({ ...rules, middleMin: event.target.value })} />
+      </label>
+    </div>
+    <label>待核验状态关键词
+      <input type="text" value={rules.pendingStatuses} placeholder="待核验，风险"
+        onChange={event => onChange({ ...rules, pendingStatuses: event.target.value })} />
+    </label>
+    <p className="score-rule-note">分数档根据分数字段统计。待核验卡只统计状态包含任一关键词且尚未完成人工核验的记录。</p>
+    {!validScoreRules(rules) && <p className="error" role="alert">请填写状态关键词，并使中间档起分大于等于 0 且低于满分。</p>}
+  </fieldset>;
 }
 
 const emptySource = () => ({ tableId: '', dateField: '', mode: 'count' });

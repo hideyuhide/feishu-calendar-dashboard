@@ -75,7 +75,7 @@ async function loadSource(source) {
       label: ticket || conversation || getLabel(primaryField, recordId) || recordId,
     };
   });
-  return buildReport(source.name, source.mode, rows, source.tableId, Boolean(reviewField));
+  return buildReport(source.name, source.mode, rows, source.tableId, Boolean(reviewField), source.scoreRules);
 }
 
 export async function loadSources(sources) {
